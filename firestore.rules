@@ -1,0 +1,246 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: Default deny all reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVE HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+
+    // 1. UserProfile Validation Blueprint (/users/{userId})
+    // Standard Hourly Baseline = 100,000 credits.
+    // Initial 3x Grant = 300,000 credits/hr (multiplier = 3).
+    // Every Hourly Reset multiplies the previous grant by 4x:
+    // Reset 0: 300,000 -> Reset 1: 1,200,000 -> Reset 2: 4,800,000 -> Reset 3: 19,200,000 ... (up to safe ceiling 1,000,000,000,000).
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.email is string && data.email.size() <= 150 &&
+             data.standardHourlyCredits is int && data.standardHourlyCredits == 100000 &&
+             data.bonusMultiplier is int && data.bonusMultiplier >= 3 && data.bonusMultiplier <= 10000000 &&
+             data.resetStreakCount is int && data.resetStreakCount >= 0 && data.resetStreakCount <= 5000 &&
+             data.maxHourlyCredits is int &&
+             data.maxHourlyCredits == data.standardHourlyCredits * data.bonusMultiplier &&
+             data.maxHourlyCredits >= 300000 &&
+             data.maxHourlyCredits <= 1000000000000 &&
+             data.creditsBalance is int &&
+             data.creditsBalance >= 0 &&
+             data.creditsBalance <= data.maxHourlyCredits &&
+             data.hourEpochIndex is int && data.hourEpochIndex >= 0 &&
+             data.planTier is string &&
+             (data.planTier == 'FREE_3X' || data.planTier == 'ULTRA_PRO_FOUNDER' || data.planTier == 'ULTRA_PRO_1USD') &&
+             data.redeemedCode is string && data.redeemedCode.size() <= 40 &&
+             data.themePreference is string &&
+             (data.themePreference == 'STARRY_NIGHT' ||
+              data.themePreference == 'ICE_MATCHA' ||
+              data.themePreference == 'THAI_TEA' ||
+              data.themePreference == 'MORNING_FARM') &&
+             data.lastResetAt is timestamp && data.lastResetAt <= request.time &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 2. CreditLog Validation Blueprint (/users/{userId}/credit_logs/{logId})
+    function isValidCreditLog(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.delta is int && data.delta >= -1000000000000 && data.delta <= 1000000000000 &&
+             data.balanceAfter is int && data.balanceAfter >= 0 && data.balanceAfter <= 1000000000000 &&
+             data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 240 &&
+             data.modelName is string && data.modelName.size() >= 1 && data.modelName.size() <= 80 &&
+             data.hourEpochIndex is int && data.hourEpochIndex >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // 3. WorkspaceProject Validation Blueprint (/users/{userId}/projects/{projectId})
+    function isValidWorkspaceProject(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 4000 &&
+             data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 60 &&
+             data.modelDisplayName is string && data.modelDisplayName.size() >= 1 && data.modelDisplayName.size() <= 80 &&
+             data.htmlCode is string && data.htmlCode.size() <= 150000 &&
+             data.cssCode is string && data.cssCode.size() <= 100000 &&
+             data.jsCode is string && data.jsCode.size() <= 150000 &&
+             data.summary is string && data.summary.size() <= 4000 &&
+             data.creditsSpent is int && data.creditsSpent >= 0 && data.creditsSpent <= 1000000000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 4. PromoDrop Validation Blueprint (/promo_drops/{dropId})
+    // Enforces the 10-user-only cap for code "Harshit@123"
+    function isValidPromoDrop(data) {
+      return data.code is string && data.code == 'Harshit@123' &&
+             data.maxRedemptions is int && data.maxRedemptions == 10 &&
+             data.redeemedCount is int && data.redeemedCount >= 1 && data.redeemedCount <= 10 &&
+             data.redeemedByUids is list &&
+             data.redeemedByUids.size() == data.redeemedCount &&
+             data.redeemedByUids.size() <= 10 &&
+             data.redeemedByUids[0] is string &&
+             data.redeemedByUids[0].size() >= 1 && data.redeemedByUids[0].size() <= 128 &&
+             data.firstRedeemerUid is string && data.firstRedeemerUid.size() >= 1 && data.firstRedeemerUid.size() <= 128 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- COLLECTION RULES ---
+
+    // 1. User Profiles & Credit Wallets
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'email', 'standardHourlyCredits',
+                         'bonusMultiplier', 'resetStreakCount', 'maxHourlyCredits', 'creditsBalance',
+                         'hourEpochIndex', 'planTier', 'redeemedCode', 'themePreference',
+                         'lastResetAt', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'standardHourlyCredits',
+                         'bonusMultiplier', 'resetStreakCount', 'maxHourlyCredits', 'creditsBalance',
+                         'hourEpochIndex', 'planTier', 'redeemedCode', 'themePreference',
+                         'lastResetAt', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().standardHourlyCredits == existing().standardHourlyCredits &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'bonusMultiplier', 'resetStreakCount',
+                         'maxHourlyCredits', 'creditsBalance', 'hourEpochIndex',
+                         'planTier', 'redeemedCode', 'themePreference', 'lastResetAt', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+
+      // 2. Credit Audit Logs Subcollection
+      match /credit_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'delta', 'balanceAfter', 'reason',
+                           'modelName', 'hourEpochIndex', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'delta', 'balanceAfter', 'reason',
+                           'modelName', 'hourEpochIndex', 'createdAt'
+                         ]) &&
+                         isValidCreditLog(incoming());
+
+        // Audit logs are immutable once recorded
+        allow update, delete: if false;
+      }
+
+      // 3. Workspace Projects Subcollection
+      match /projects/{projectId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(projectId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(projectId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'prompt', 'modelId', 'modelDisplayName',
+                           'htmlCode', 'cssCode', 'jsCode', 'summary', 'creditsSpent',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'prompt', 'modelId', 'modelDisplayName',
+                           'htmlCode', 'cssCode', 'jsCode', 'summary', 'creditsSpent',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidWorkspaceProject(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(projectId) &&
+                         isValidWorkspaceProject(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'prompt', 'modelId', 'modelDisplayName',
+                           'htmlCode', 'cssCode', 'jsCode', 'summary', 'creditsSpent',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(projectId);
+      }
+    }
+
+    // 4. Global 10-User Founder Promo Drop (/promo_drops/harshit_123)
+    match /promo_drops/{dropId} {
+      allow get: if isSignedIn() && dropId == 'harshit_123';
+      allow list: if false;
+
+      // First user to redeem initializes the document with redeemedCount == 1
+      allow create: if isSignedIn() &&
+                       dropId == 'harshit_123' &&
+                       incoming().keys().hasAll([
+                         'code', 'maxRedemptions', 'redeemedCount',
+                         'redeemedByUids', 'firstRedeemerUid', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'code', 'maxRedemptions', 'redeemedCount',
+                         'redeemedByUids', 'firstRedeemerUid', 'updatedAt'
+                       ]) &&
+                       isValidPromoDrop(incoming()) &&
+                       incoming().redeemedCount == 1 &&
+                       incoming().firstRedeemerUid == request.auth.uid &&
+                       incoming().redeemedByUids.hasOnly([request.auth.uid]);
+
+      // Users 2..10 increment redeemedCount by 1 and append their own UID
+      allow update: if isSignedIn() &&
+                       dropId == 'harshit_123' &&
+                       isValidPromoDrop(incoming()) &&
+                       existing().redeemedCount < 10 &&
+                       !(request.auth.uid in existing().redeemedByUids) &&
+                       (request.auth.uid in incoming().redeemedByUids) &&
+                       incoming().redeemedCount == existing().redeemedCount + 1 &&
+                       incoming().code == existing().code &&
+                       incoming().maxRedemptions == existing().maxRedemptions &&
+                       incoming().firstRedeemerUid == existing().firstRedeemerUid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'redeemedCount', 'redeemedByUids', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+    }
+  }
+}

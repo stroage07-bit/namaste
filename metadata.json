@@ -1,0 +1,6 @@
+{
+  "name": "MilkCode",
+  "description": "FreeMilk-inspired Android AI coding workspace and live app simulator with 300,000 free AI credits per hour (3x boost), automatic hourly resets, and Firebase cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

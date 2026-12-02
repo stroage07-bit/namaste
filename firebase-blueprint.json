@@ -1,0 +1,267 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Stores a user's MilkCode profile, initial 300,000/hr (3x) credit balance that multiplies by 4x on every hourly reset, hourly reset epoch, Ultra Pro tier status, and theme preference.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated user's Firebase UID (matches request.auth.uid)."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User's display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "User's email address."
+        },
+        "standardHourlyCredits": {
+          "type": "integer",
+          "description": "Standard baseline hourly credit allowance (100000)."
+        },
+        "bonusMultiplier": {
+          "type": "integer",
+          "description": "Current cumulative multiplier (starts at 3 for 300,000, then multiplies by 4x on every hourly reset: 12, 48, 192...)."
+        },
+        "resetStreakCount": {
+          "type": "integer",
+          "description": "Number of 4x hourly resets completed by this user (starts at 0)."
+        },
+        "maxHourlyCredits": {
+          "type": "integer",
+          "description": "Current hourly grant allowance (starts at 300000, then 4x the previous grant on every hourly reset: 1200000, 4800000, 19200000...)."
+        },
+        "creditsBalance": {
+          "type": "integer",
+          "description": "Current remaining credits in the active 1-hour window (0..maxHourlyCredits)."
+        },
+        "hourEpochIndex": {
+          "type": "integer",
+          "description": "Epoch hour bucket (System.currentTimeMillis() / 3600000) of the active credit window."
+        },
+        "planTier": {
+          "type": "string",
+          "enum": ["FREE_3X", "ULTRA_PRO_FOUNDER", "ULTRA_PRO_1USD"],
+          "description": "User's active plan tier."
+        },
+        "redeemedCode": {
+          "type": "string",
+          "description": "Promo code redeemed by user (e.g., Harshit@123 or empty string)."
+        },
+        "themePreference": {
+          "type": "string",
+          "enum": ["STARRY_NIGHT", "ICE_MATCHA", "THAI_TEA", "MORNING_FARM"],
+          "description": "User's selected Glass UI theme."
+        },
+        "lastResetAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last hourly credit refill (FieldValue.serverTimestamp())."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "standardHourlyCredits",
+        "bonusMultiplier",
+        "resetStreakCount",
+        "maxHourlyCredits",
+        "creditsBalance",
+        "hourEpochIndex",
+        "planTier",
+        "redeemedCode",
+        "themePreference",
+        "lastResetAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CreditLog": {
+      "title": "CreditLog",
+      "description": "Immutable audit ledger entry for hourly 4x compounding credit refills, AI model prompt deductions, and Ultra Pro unlocks.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "delta": {
+          "type": "integer",
+          "description": "Credit change (positive on 4x hourly reset, negative on prompt consumption)."
+        },
+        "balanceAfter": {
+          "type": "integer",
+          "description": "User credit balance after transaction."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Human-readable description including model name or 4x hourly reset details."
+        },
+        "modelName": {
+          "type": "string",
+          "description": "Flagship model used (e.g., Opus 5.5, Fable 5.2, GPT Asta 6.2, or SYSTEM_4X_RESET)."
+        },
+        "hourEpochIndex": {
+          "type": "integer",
+          "description": "Epoch hour index when the transaction occurred."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "delta",
+        "balanceAfter",
+        "reason",
+        "modelName",
+        "hourEpochIndex",
+        "createdAt"
+      ]
+    },
+    "WorkspaceProject": {
+      "title": "WorkspaceProject",
+      "description": "An AI-generated web application, mobile game, or tool project inside the MilkCode workspace.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Project title."
+        },
+        "prompt": {
+          "type": "string",
+          "description": "Latest user prompt used to build or iterate on the project."
+        },
+        "modelId": {
+          "type": "string",
+          "description": "Selected flagship model ID (e.g., opus_5_5, fable_5_2, gpt_asta_6_2)."
+        },
+        "modelDisplayName": {
+          "type": "string",
+          "description": "Display name of the flagship model."
+        },
+        "htmlCode": {
+          "type": "string",
+          "description": "HTML source code."
+        },
+        "cssCode": {
+          "type": "string",
+          "description": "CSS stylesheet code."
+        },
+        "jsCode": {
+          "type": "string",
+          "description": "JavaScript interactive logic."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Architectural overview and roadmap summary."
+        },
+        "creditsSpent": {
+          "type": "integer",
+          "description": "Total free hourly credits spent on this project."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "prompt",
+        "modelId",
+        "modelDisplayName",
+        "htmlCode",
+        "cssCode",
+        "jsCode",
+        "summary",
+        "creditsSpent",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PromoDrop": {
+      "title": "PromoDrop",
+      "description": "Tracks the 10-user-only redemption limit for founder promo code Harshit@123.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Exact promo code string (Harshit@123)."
+        },
+        "maxRedemptions": {
+          "type": "integer",
+          "description": "Hard cap of redemptions allowed (10)."
+        },
+        "redeemedCount": {
+          "type": "integer",
+          "description": "Number of users who have claimed this code (1..10)."
+        },
+        "redeemedByUids": {
+          "type": "string",
+          "description": "Bounded list of up to 10 UIDs that claimed the founder code."
+        },
+        "firstRedeemerUid": {
+          "type": "string",
+          "description": "UID of the very first user (#1 Founder) to redeem Harshit@123."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "code",
+        "maxRedemptions",
+        "redeemedCount",
+        "redeemedByUids",
+        "firstRedeemerUid",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user credit profile, initial 300,000/hr balance with 4x compounding hourly reset multiplier, and Ultra Pro status."
+    },
+    "/users/{userId}/credit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/CreditLog" },
+      "description": "Per-user 4x hourly reset and prompt credit deduction audit history."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/WorkspaceProject" },
+      "description": "Per-user generated AI apps, games, and source code files."
+    },
+    "/promo_drops/{dropId}": {
+      "schema": { "$ref": "#/entities/PromoDrop" },
+      "description": "Global promo drop counter enforcing the 10-user limit for code Harshit@123."
+    }
+  }
+}

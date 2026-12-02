@@ -1,0 +1,80 @@
+name: Build & Publish Android APK, Windows & iOS Web Portal
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build-android-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Prepare Debug Keystore
+        run: |
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              base64 -d debug.keystore.base64 > debug.keystore
+            else
+              keytool -genkey -v -keystore debug.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
+            fi
+          fi
+
+      - name: Build Android APK (assembleDebug)
+        run: |
+          chmod +x gradlew || true
+          if [ -f ./gradlew ]; then
+            ./gradlew :app:assembleDebug
+          else
+            gradle :app:assembleDebug
+          fi
+
+      - name: Package Universal Release Assets (Android APK + Windows + iOS Bundle)
+        run: |
+          mkdir -p release_assets
+          cp app/build/outputs/apk/debug/app-debug.apk release_assets/MilkCode-Android-Release.apk
+          cp app/build/outputs/apk/debug/app-debug.apk docs/MilkCode-Android-Release.apk
+          zip -r release_assets/MilkCode-Windows-iOS-WebApp.zip docs/
+
+      - name: Publish GitHub Release (Public APK & Multi-Platform Download)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: "MilkCode v1.0.${{ github.run_number }} — Android APK, Windows & iOS Universal Release"
+          body: |
+            ## ⚡ MilkCode Universal Release (Android APK • Windows 10/11 • iOS / iPadOS)
+            - **300,000 Initial Free Credits/Hr (3x Standard)** + **4x Compounding Multiplier on Every Hourly Reset** (`300k -> 1.2M -> 4.8M -> 19.2M...`)
+            - **Flagship Paid Models Listed 100% FREE**: Opus 5.5, Fable 5.2, GPT Asta 6.2, Sonnet 4.7 Max, DeepSeek R3 Pro, Kimi K3 Ultra, and Grok 4.5 Titan.
+            - **10-User Founder Code `Harshit@123`**: Free Lifetime Ultra Pro for the 1st user (up to 10 seats total), then $1/month.
+            ### Downloads
+            - 📱 **Android**: Download `MilkCode-Android-Release.apk` below.
+            - 💻 **Windows & 🍏 iOS**: Open the published GitHub Pages website or download `MilkCode-Windows-iOS-WebApp.zip`.
+          files: |
+            release_assets/MilkCode-Android-Release.apk
+            release_assets/MilkCode-Windows-iOS-WebApp.zip
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload GitHub Pages Artifact (Windows & iOS Web Portal + APK)
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: './docs'
+
+      - name: Deploy Public Website to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

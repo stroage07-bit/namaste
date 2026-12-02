@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-milkdrop-4145fb8b-09e2-4255-8478-0ad2d4a2790f</string>
+    <string name="recaptcha_site_key" translatable="false">6Lf5jz0uAAAAAM3EOp_jlC2KB6tEIldTRioN7RHP</string>
+</resources>

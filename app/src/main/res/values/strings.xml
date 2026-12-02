@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">MilkCode</string>
+    <string name="tagline_3x_4x">300,000 Free Credits/Hr (3x Boost) + 4x Every Hourly Reset</string>
+    <string name="sign_in_with_google">Continue with Google</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="tab_agent">Agent</string>
+    <string name="tab_simulator">Simulator</string>
+    <string name="tab_files">Files</string>
+    <string name="tab_vault">Credits &amp; Pro</string>
+    <string name="promo_code_title">10-User Founder Pass (Harshit@123)</string>
+    <string name="promo_code_hint">Enter code Harshit@123</string>
+    <string name="redeem_code_btn">Unlock Ultra Pro</string>
+    <string name="generate_app_btn">Build with Free Credits</string>
+    <string name="hero_banner_desc">MilkCode Glass UI 3x and 4x Hourly Credit Engine Banner</string>
+</resources>
